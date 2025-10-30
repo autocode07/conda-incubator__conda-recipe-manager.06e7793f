@@ -1484,8 +1484,6 @@ class RecipeParser:
             value = str(stringify_yaml(node.value))
             if include_comment and node.comment:
                 value = f"{value}{TAB_AS_SPACES}{node.comment}"
-            if node.is_leaf() and re_obj.search(value):
-                paths.append(stack_path_to_str(path_stack))
 
         traverse_all(self._root, _search_paths)
 
