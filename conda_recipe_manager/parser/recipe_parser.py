@@ -1185,8 +1185,6 @@ class RecipeParser:
             return False
 
         if node_idx >= 0:
-            # Check the bounds if the target requires the use of an index, remembering to use the virtual look-up table.
-            idx_map = remap_child_indices_virt_to_phys(node.children)
             if node_idx < 0 or node_idx > (len(idx_map) - 1):
                 return False
             # You cannot use the list access feature to access non-lists
