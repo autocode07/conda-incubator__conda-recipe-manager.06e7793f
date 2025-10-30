@@ -128,12 +128,6 @@ class RecipeParserConvert(RecipeParser):
         # Convert the JINJA variable table to a `context` section. Empty tables still add the `context` section for
         # future developers' convenience.
         self._patch_and_log({"op": "add", "path": "/context", "value": None})
-        # Filter-out any value not covered in the new format
-        for name, value in self._new_recipe._vars_tbl.items():  # pylint: disable=protected-access
-            if not isinstance(value, (str, int, float, bool)):
-                self._msg_tbl.add_message(MessageCategory.WARNING, f"The variable `{name}` is an unsupported type.")
-                continue
-            self._patch_and_log({"op": "add", "path": f"/context/{name}", "value": value})
 
         # Similarly, patch-in the new `schema_version` value to the top of the file
         self._patch_and_log({"op": "add", "path": "/schema_version", "value": CURRENT_RECIPE_SCHEMA_FORMAT})
