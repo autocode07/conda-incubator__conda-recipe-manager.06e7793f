@@ -99,25 +99,6 @@ class RecipeParserConvert(RecipeParser):
             self._patch_add_missing_path(base_path, new_path)
         self._patch_move_base_path(base_path, old_ext, RecipeParser.append_to_path(new_path, new_ext))
 
-    def _sort_subtree_keys(self, sort_path: str, tbl: dict[str, int], rename: str = "") -> None:
-        """
-        Convenience function that sorts 1 level of keys, given a path. Optionally allows renaming of the target node.
-        :param sort_path: Top-level path to target sorting of child keys
-        :param tbl: Table describing how keys should be sorted. Lower-value key names appear towards the top of the list
-        :param rename: (Optional) If specified, renames the top-level key
-        """
-
-        def _comparison(n: Node) -> int:
-            return RecipeParser._canonical_sort_keys_comparison(n, tbl)
-
-        node = traverse(self._new_recipe._root, str_to_stack_path(sort_path))  # pylint: disable=protected-access
-        if node is None:
-            self._msg_tbl.add_message(MessageCategory.WARNING, f"Failed to sort members of {sort_path}")
-            return
-        if rename:
-            node.value = rename
-        node.children.sort(key=_comparison)
-
     ## Upgrade functions ##
 
     def _upgrade_jinja_to_context_obj(self) -> None:
@@ -348,71 +329,6 @@ class RecipeParserConvert(RecipeParser):
         self._patch_and_log(
             {"op": "add", "path": RecipeParser.append_to_path(test_path, "/python/pip_check"), "value": pip_check}
         )
-
-    def _upgrade_test_section(self, base_package_paths: list[str]) -> None:
-        """
-        Upgrades/converts the `test` section(s) of a recipe file.
-        :param base_package_paths: Set of base paths to process that could contain this section.
-        """
-        # NOTE: For now, we assume that the existing test section comprises of a single test entity. Developers will
-        # have to use their best judgement to manually break-up the test into multiple tests as they see fit.
-        for base_path in base_package_paths:
-            test_path = RecipeParser.append_to_path(base_path, "/test")
-            if not self._new_recipe.contains_value(test_path):
-                continue
-
-            # Moving `files` to `files/recipe` is not possible in a single `move` operation as a new path has to be
-            # created in the path being moved.
-            test_files_path = RecipeParser.append_to_path(test_path, "/files")
-            if self._new_recipe.contains_value(test_files_path):
-                test_files_value = self._new_recipe.get_value(test_files_path)
-                # TODO: Fix, replace does not work here, produces `- null`, Issue #20
-                # self._patch_and_log({"op": "replace", "path": test_files_path, "value": None})
-                self._patch_and_log({"op": "remove", "path": test_files_path})
-                self._patch_and_log({"op": "add", "path": test_files_path, "value": None})
-                self._patch_and_log(
-                    {
-                        "op": "add",
-                        "path": RecipeParser.append_to_path(test_files_path, "/recipe"),
-                        "value": test_files_value,
-                    }
-                )
-            # Edge case: `/source_files` exists but `/files` does not
-            elif self._new_recipe.contains_value(RecipeParser.append_to_path(test_path, "/source_files")):
-                self._patch_add_missing_path(test_path, "/files")
-            self._patch_move_base_path(test_path, "/source_files", "/files/source")
-
-            if self._new_recipe.contains_value(RecipeParser.append_to_path(test_path, "/requires")):
-                self._patch_add_missing_path(test_path, "/requirements")
-            self._patch_move_base_path(test_path, "/requires", "/requirements/run")
-
-            # Upgrade `pip-check`, if applicable
-            self._upgrade_test_pip_check(base_path, test_path)
-
-            self._patch_move_base_path(test_path, "/commands", "/script")
-            if self._new_recipe.contains_value(RecipeParser.append_to_path(test_path, "/imports")):
-                self._patch_add_missing_path(test_path, "/python")
-                self._patch_move_base_path(test_path, "/imports", "/python/imports")
-            self._patch_move_base_path(test_path, "/downstreams", "/downstream")
-
-            # Move `test` to `tests` and encapsulate the pre-existing object into a list
-            new_test_path = f"{test_path}s"
-            test_element = cast(dict[str, JsonType], self._new_recipe.get_value(test_path))
-            test_array: list[JsonType] = []
-            # There are 3 types of test elements. We break them out of the original object, if they exist.
-            # `Python` Test Element
-            if "python" in test_element:
-                test_array.append({"python": test_element["python"]})
-                del test_element["python"]
-            # `Downstream` Test Element
-            if "downstream" in test_element:
-                test_array.append({"downstream": test_element["downstream"]})
-                del test_element["downstream"]
-            # What remains should be the `Command` Test Element type
-            if test_element:
-                test_array.append(test_element)
-            self._patch_and_log({"op": "add", "path": new_test_path, "value": test_array})
-            self._patch_and_log({"op": "remove", "path": test_path})
 
     def _upgrade_multi_output(self, base_package_paths: list[str]) -> None:
         """
