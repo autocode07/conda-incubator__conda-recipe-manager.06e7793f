@@ -107,7 +107,7 @@ class Node:
         Indicates if a node is a leaf node
         :returns: True if the node is a leaf. False otherwise.
         """
-        return not self.children and not self.is_comment()
+        return len(self.children) == 0
 
     def is_root(self) -> bool:
         """
