@@ -12,7 +12,6 @@ class SelectorConflictMode(Enum):
     """
     Defines how to handle the addition of a selector if one already exists.
     """
-
-    AND = 1  # Logically "and" the new selector with the old
-    OR = 2  # Logically "or" the new selector with the old
-    REPLACE = 3  # Replace the existing selector
+    AND = 1
+    OR = 2
+    REPLACE = 3
