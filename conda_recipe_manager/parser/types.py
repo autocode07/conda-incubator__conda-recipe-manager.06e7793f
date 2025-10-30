@@ -135,16 +135,6 @@ class MessageTable:
         """
         self._tbl: dict[MessageCategory, list[str]] = {}
 
-    def add_message(self, category: MessageCategory, message: str) -> None:
-        """
-        Adds a message to the table
-        :param category:
-        :param message:
-        """
-        if category not in self._tbl:
-            self._tbl[category] = []
-        self._tbl[category].append(message)
-
     def get_messages(self, category: MessageCategory) -> list[str]:
         """
         Returns all the messages stored in a given category
