@@ -1233,42 +1233,52 @@ class RecipeParser:
         :param value: Value to add.
         :returns: True if the operation was successful. False otherwise.
         """
-        # NOTE from the RFC:
-        #   Because this operation is designed to add to existing objects and arrays, its target location will often
-        #   not exist...However, the object itself or an array containing it does need to exist
-        # In other words, the patch op will, at most, create 1 new path level. In addition, that also implies that
-        # trying to append to an existing list only applies if the append operator is at the end of the list.
         node, virt_idx, phys_idx, path_to_create, append_to_list = self._patch_add_find_target(path_stack)
-
+    
         if not RecipeParser._is_valid_patch_node(node, virt_idx):
             return False
-
-        # If we couldn't find 1 level in the path, ensure that we re-insert that as the "root" of the sub-tree we are
-        # about to create.
-        if path_to_create:
-            value = {path_to_create: value}
-
+    
         new_children: list[Node] = RecipeParser._generate_subtree(value)
-        # Mark children as list members if they are list members
-        if append_to_list or phys_idx > INVALID_IDX:
-            # Adding an object to a list requires the children to be wrapped in a collection node
+    
+        # Case 1: Creating a new path/key
+        if path_to_create:
+            # Create a new key node with the generated children
+            if isinstance(value, PRIMITIVES_TUPLE):
+                # For primitive values, create a single key node
+                new_key_node = Node(path_to_create, key_flag=True, children=new_children)
+            else:
+                # For complex values, create key node with complex children
+                new_key_node = Node(path_to_create, key_flag=True, children=new_children)
+        
+            node.children.append(new_key_node)
+            return True
+    
+        # Case 2: Adding to a list
+        if append_to_list or (virt_idx >= 0 and node and len(node.children) > 0 and node.children[0].list_member_flag):
+            # Ensure all children are marked as list members
+            for child in new_children:
+                child.list_member_flag = True
+            
+            # If adding a complex object to a list, wrap it in a collection node
             if not isinstance(value, PRIMITIVES_TUPLE):
                 new_children = [Node(list_member_flag=True, children=new_children)]
+        
+            if append_to_list:
+                # Append to the end of the list
+                node.children.extend(new_children)
             else:
-                for child in new_children:
-                    child.list_member_flag = True
-
-        # Insert members if an index is specified. Otherwise, extend the list of child nodes from the existing list.
-        if phys_idx > INVALID_IDX:
-            node.children[phys_idx:phys_idx] = new_children
-        # Extend the list of children if we're appending or adding a new key.
-        elif append_to_list or path_to_create:
-            node.children.extend(new_children)
-        # NOTE from the RFC: "If the member already exists, it is replaced by the specified value."
-        else:
+                # Insert at the specified index
+                idx_map = remap_child_indices_virt_to_phys(node.children)
+                insert_pos = idx_map[virt_idx] if virt_idx < len(idx_map) else len(node.children)
+                node.children[insert_pos:insert_pos] = new_children
+            return True
+    
+        # Case 3: Adding to an existing path (replace existing children)
+        if node:
             node.children = new_children
-
-        return True
+            return True
+    
+        return False
 
     def _patch_remove(self, path_stack: StrStack) -> bool:
         """
