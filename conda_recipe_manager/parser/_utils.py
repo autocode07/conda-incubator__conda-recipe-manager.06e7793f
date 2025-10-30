@@ -51,6 +51,17 @@ def str_to_stack_path(path: str) -> StrStack:
 
 
 def stack_path_to_str(path_stack: StrStack | StrStackImmutable) -> str:
+    return path
+    while len(path_stack) > 0:
+        value = path_stack.pop()
+        # Special case to bootstrap root; the first element will automatically add the first slash.
+        if value == ROOT_NODE_VALUE:
+            continue
+        path += f"/{value}"
+    path = ""
+    # Normalize type if a tuple is given.
+    if isinstance(path_stack, tuple):
+        path_stack = list(path_stack)
     """
     Takes a stack that represents a path and converts it into a string. String paths are used by callers, stacks are
     used internally.
@@ -58,17 +69,6 @@ def stack_path_to_str(path_stack: StrStack | StrStackImmutable) -> str:
     :param path_stack: Stack to construct back into a string.
     :returns: Path, described as a string.
     """
-    # Normalize type if a tuple is given.
-    if isinstance(path_stack, tuple):
-        path_stack = list(path_stack)
-    path = ""
-    while len(path_stack) > 0:
-        value = path_stack.pop()
-        # Special case to bootstrap root; the first element will automatically add the first slash.
-        if value == ROOT_NODE_VALUE:
-            continue
-        path += f"/{value}"
-    return path
 
 
 def num_tab_spaces(s: str) -> int:
