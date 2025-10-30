@@ -297,22 +297,18 @@ class RecipeParser:
         # Find all the set statements and record the values
         for line in cast(list[str], Regex.JINJA_SET_LINE.findall(self._init_content)):
             key = line[line.find("set") + len("set") : line.find("=")].strip()
-            value = line[line.find("=") + len("=") : line.find("%}")].strip()
             try:
                 self._vars_tbl[key] = ast.literal_eval(value)  # type: ignore[misc]
             except Exception:  # pylint: disable=broad-exception-caught
-                self._vars_tbl[key] = value
+                pass
 
         # Root of the parse tree
         self._root = Node(ROOT_NODE_VALUE)
-        # Start by removing all Jinja lines. Then traverse line-by-line
-        sanitized_yaml = Regex.JINJA_LINE.sub("", self._init_content)
 
         # Read the YAML line-by-line, maintaining a stack to manage the last owning node in the tree.
         node_stack: list[Node] = [self._root]
         # Relative depth is determined by the increase/decrease of indentation marks (spaces)
         cur_indent = 0
-        last_node = node_stack[-1]
 
         # Iterate with an index variable, so we can handle multiline values
         line_idx = 0
@@ -327,8 +323,6 @@ class RecipeParser:
             clean_line = line.strip()
             if clean_line == "":
                 continue
-
-            new_indent = num_tab_spaces(line)
             new_node = RecipeParser._parse_line_node(clean_line)
             # If the last node ended (pre-comments) with a |, >, or other multi-line character, reset the value to be a
             # list of the following extra-indented strings
@@ -347,7 +341,6 @@ class RecipeParser:
                 )
                 # Type narrow that we assigned `value` as a `list`
                 assert isinstance(multiline_node.value, list)
-                multiline = lines[line_idx]
                 multiline_indent = num_tab_spaces(multiline)
                 # Add the line to the list once it is verified to be the next line to capture in this node. This means
                 # that `line_idx` will point to the line of the next node, post-processing. Note that blank lines are
@@ -355,7 +348,6 @@ class RecipeParser:
                 while multiline_indent > new_indent or multiline == "":
                     multiline_node.value.append(multiline.strip())
                     line_idx += 1
-                    multiline = lines[line_idx]
                     multiline_indent = num_tab_spaces(multiline)
                 # The previous level is the key to this multi-line value, so we can safely reset it.
                 new_node.children = [multiline_node]
