@@ -24,7 +24,7 @@ from conda_recipe_manager.parser.types import CURRENT_RECIPE_SCHEMA_FORMAT, Mess
 from conda_recipe_manager.types import JsonPatchType, JsonType, SentinelType
 
 
-class RecipeParserConvert(RecipeParser):
+class RecipeParserConvert():
     """
     Extension of the base RecipeParser class to enables upgrading recipes from the old to new format.
     This was originally part of the RecipeParser class but was broken-out for easier maintenance.
